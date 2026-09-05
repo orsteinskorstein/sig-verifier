@@ -1,0 +1,37 @@
+name: CI
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - 'NOTES.md'
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  sol-syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch solc 0.8.26
+        run: |
+          mkdir -p "$HOME/.local/bin" /tmp/solc-out
+          curl -fsSL --retry 3 -o "$HOME/.local/bin/solc" \
+            "https://binaries.soliditylang.org/linux-amd64/solc-linux-amd64-v0.8.26+commit.8a97fa7a"
+          echo "d5f23436f443edb85d8e76906d12f0a86ce0490e7663a9e608efeb7a93f149ef  $HOME/.local/bin/solc" | sha256sum -c -
+          chmod +x "$HOME/.local/bin/solc"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/solc" --version
+      - name: Compile every contract
+        run: |
+          found=0
+          while IFS= read -r -d '' f; do
+            found=1
+            solc --bin --abi --overwrite -o /tmp/solc-out "$f"
+          done < <(git ls-files -z '*.sol')
+          if [ "$found" -eq 0 ]; then
+            echo "no Solidity files found"
+            exit 1
+          fi
